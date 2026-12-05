@@ -24,7 +24,7 @@
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
   body { padding: env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom)); min-height: 100vh; }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
-  input { font: inherit; }
+  input, textarea { font: inherit; }
   .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
 
   header { display: flex; align-items: center; gap: 12px; padding: 18px 0 6px; }
@@ -49,6 +49,9 @@
   .chip.today { background: var(--orange-soft); color: var(--orange); }
   .chip.overdue { background: var(--red-soft); color: var(--red); }
   .last { font-size: 13px; color: var(--muted); }
+  .notes { font-size: 13px; color: #3d4b40; background: #f6f3ec; border-radius: 8px; padding: 4px 8px; margin-top: 5px;
+    white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  textarea.text { resize: vertical; min-height: 72px; line-height: 1.4; }
   .water { flex: none; background: var(--blue); color: #fff; border-radius: 14px; padding: 10px 12px;
     font-weight: 650; font-size: 15px; display: grid; justify-items: center; gap: 2px; min-width: 76px; }
   .water span { font-size: 22px; line-height: 1; }
@@ -82,7 +85,8 @@
   .photo-pick .change { position: absolute; bottom: 10px; inset-inline-start: 10px; background: rgba(0,0,0,.55);
     color: #fff; font-size: 13px; padding: 4px 10px; border-radius: 99px; }
   label.field { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
-  .text { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+  .text { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff;
+    font-size: 16px; font-weight: 400; /* 16px+ stops iPhone Safari from zooming in on focus */ }
   .stepper { display: flex; align-items: center; gap: 10px; }
   .stepper button { width: 46px; height: 46px; border-radius: 12px; background: #fff; border: 1px solid var(--line);
     font-size: 24px; font-weight: 600; }
@@ -166,6 +170,9 @@
         <span class="unit">ימים</span>
       </div>
     </div>
+    <label class="field">הערות <span style="font-weight:400;color:var(--muted)">(לא חובה, יופיעו בכרטיס במסך הראשי)</span>
+      <textarea id="plantNotes" class="text" rows="3" maxlength="300" placeholder="למשל: להשקות עם מעט מים / להשקות עד רוויה"></textarea>
+    </label>
     <p id="plantErr" class="err" hidden></p>
     <button class="primary" id="savePlant">שמירה</button>
 
@@ -289,6 +296,7 @@ function render() {
           <div class="name">${esc(p.name)}</div>
           <span class="chip ${s.cls}">${s.label}</span>
           <div class="last">${p.lastWatered ? `הושקה ${relDay(p.lastWatered)}${p.lastBy ? ' · ' + esc(p.lastBy) : ''}` : `כל ${days(Number(p.intervalDays))}`}</div>
+          ${p.notes ? `<div class="notes">📝 ${esc(p.notes)}</div>` : ''}
         </div>
         <button class="water" data-water="${esc(p.id)}"><span>💧</span>השקיתי</button>
       </div>`).join('');
@@ -343,6 +351,7 @@ function openPlant(p) {
   $('plantTitle').textContent = p ? p.name : 'צמח חדש';
   $('plantName').value = p ? p.name : '';
   $('plantInterval').value = p ? p.intervalDays : 7;
+  $('plantNotes').value = p?.notes || '';
   $('plantErr').hidden = true;
   setPhotoPreview(p?.photo);
   $('editOnly').hidden = !p;
@@ -383,7 +392,7 @@ $('savePlant').onclick = async () => {
   const name = $('plantName').value.trim();
   if (!name) { $('plantErr').hidden = false; $('plantErr').textContent = 'צריך לתת לצמח שם.'; return; }
   const base = editing || { id: crypto.randomUUID(), createdAt: Date.now(), lastWatered: null, lastBy: null, history: [], photo: null };
-  const p = { ...base, name, intervalDays: clampInt($('plantInterval').value) };
+  const p = { ...base, name, intervalDays: clampInt($('plantInterval').value), notes: $('plantNotes').value.trim() };
   if (pendingPhoto !== undefined) p.photo = pendingPhoto;
   $('savePlant').disabled = true;
   try { await store.save(p); closeSheets(); }
