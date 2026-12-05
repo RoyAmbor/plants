@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>הצמחים שלנו</title>
+<meta name="theme-color" content="#2f6b3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="הצמחים שלנו">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fff; --ink: #1f2a22; --muted: #6b746d; --line: #e4dfd4;
+    --green: #2f6b3a; --green-soft: #e3efe3; --orange: #b85c00; --orange-soft: #fdeedd;
+    --red: #b3261e; --red-soft: #fbe3e1; --blue: #1f6fb2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom)); min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input { font: inherit; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 0 6px; }
+  header h1 { margin: 0; font-size: 26px; flex: 1; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--card); border: 1px solid var(--line);
+    display: grid; place-items: center; font-size: 20px; }
+  .summary { color: var(--muted); margin: 0 0 14px; font-size: 15px; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px;
+    background: var(--orange-soft); color: var(--orange); margin-inline-start: 6px; vertical-align: middle; }
+
+  .list { display: grid; gap: 12px; }
+  .card { background: var(--card); border-radius: 18px; border: 1px solid var(--line);
+    display: flex; gap: 12px; padding: 12px; align-items: center; }
+  .card.overdue { border-color: #efb5af; }
+  .card.today { border-color: #f1c99a; }
+  .thumb { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; flex: none;
+    background: var(--green-soft); display: grid; place-items: center; font-size: 34px; }
+  .info { flex: 1; min-width: 0; }
+  .name { font-weight: 650; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 99px; margin: 3px 0; }
+  .chip.ok { background: var(--green-soft); color: var(--green); }
+  .chip.today { background: var(--orange-soft); color: var(--orange); }
+  .chip.overdue { background: var(--red-soft); color: var(--red); }
+  .last { font-size: 13px; color: var(--muted); }
+  .water { flex: none; background: var(--blue); color: #fff; border-radius: 14px; padding: 10px 12px;
+    font-weight: 650; font-size: 15px; display: grid; justify-items: center; gap: 2px; min-width: 76px; }
+  .water span { font-size: 22px; line-height: 1; }
+  .water:active { transform: scale(.96); }
+
+  .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+  .empty div { font-size: 56px; }
+
+  .fab { position: fixed; inset-inline: 0; bottom: calc(18px + env(safe-area-inset-bottom)); margin: 0 auto;
+    width: max-content; background: var(--green); color: #fff; font-weight: 650; padding: 14px 26px;
+    border-radius: 99px; box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: 17px; }
+
+  /* sheets */
+  .backdrop { position: fixed; inset: 0; background: rgba(20,25,20,.45); display: none; z-index: 10; }
+  .backdrop.open { display: block; }
+  .sheet { position: fixed; inset-inline: 0; bottom: 0; z-index: 11; background: var(--bg);
+    border-radius: 22px 22px 0 0; max-height: 92vh; overflow: auto; transform: translateY(105%);
+    transition: transform .25s ease; padding: 8px 0 calc(24px + env(safe-area-inset-bottom)); }
+  .sheet.open { transform: none; }
+  .sheet .wrap { display: grid; gap: 14px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; }
+  .sheet-head h2 { margin: 0; font-size: 21px; }
+  .grabber { width: 40px; height: 5px; border-radius: 3px; background: #cfc8b9; margin: 0 auto; }
+  .link-btn { color: var(--green); font-weight: 600; padding: 6px; }
+
+  .photo-pick { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 300px; border-radius: 18px;
+    background: var(--green-soft); border: 2px dashed #a9c7a9; display: grid; place-items: center;
+    overflow: hidden; color: var(--green); font-weight: 600; text-align: center; }
+  .photo-pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .photo-pick .hint { font-size: 15px; } .photo-pick .hint div { font-size: 44px; }
+  .photo-pick .change { position: absolute; bottom: 10px; inset-inline-start: 10px; background: rgba(0,0,0,.55);
+    color: #fff; font-size: 13px; padding: 4px 10px; border-radius: 99px; }
+  label.field { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+  .text { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper button { width: 46px; height: 46px; border-radius: 12px; background: #fff; border: 1px solid var(--line);
+    font-size: 24px; font-weight: 600; }
+  .stepper input { width: 80px; text-align: center; font-size: 22px; font-weight: 700; padding: 8px;
+    border-radius: 12px; border: 1px solid var(--line); }
+  .stepper .unit { color: var(--muted); font-weight: 500; }
+  .primary { background: var(--green); color: #fff; font-weight: 650; padding: 14px; border-radius: 14px; font-size: 17px; }
+  .primary:disabled { opacity: .5; }
+  .secondary { background: #fff; border: 1px solid var(--line); padding: 12px; border-radius: 14px; font-weight: 600; }
+  .danger { color: var(--red); font-weight: 600; padding: 12px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .box h3 { margin: 0 0 8px; font-size: 16px; }
+  .hist { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; }
+  .hist li { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .hist li:first-child { border-top: 0; }
+  .hist .who { color: var(--muted); }
+  .note { font-size: 14px; color: var(--muted); margin: 0; }
+  .err { color: var(--red); font-size: 14px; margin: 0; }
+
+  .toast { position: fixed; inset-inline: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 20;
+    max-width: 520px; margin: 0 auto; background: #1f2a22; color: #fff; border-radius: 14px; padding: 12px 16px;
+    display: none; align-items: center; justify-content: space-between; gap: 12px; }
+  .toast.show { display: flex; }
+  .toast button { color: #9fd8a8; font-weight: 700; }
+
+  .setup { min-height: 100vh; display: grid; align-content: center; gap: 16px; padding: 24px 0; }
+  .setup .logo { font-size: 64px; text-align: center; }
+  .setup h1 { text-align: center; margin: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Setup (first launch on each phone) -->
+<section id="setup" class="wrap setup" hidden>
+  <div class="logo">🪴</div>
+  <h1>הצמחים שלנו</h1>
+  <p class="note" style="text-align:center">פעם ראשונה בטלפון הזה? נגדיר שני דברים קטנים.</p>
+  <label class="field">איך קוראים לך?
+    <input id="setupName" class="text" placeholder="למשל: דנה" autocomplete="given-name">
+  </label>
+  <label class="field" id="setupHomeField">קוד הבית
+    <input id="setupHome" class="text" placeholder="אותו קוד בדיוק בשני הטלפונים" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr">
+    <span class="note">לפחות 20 תווים: אותיות באנגלית, ספרות ומקפים. רק מי שיודע את הקוד רואה את הצמחים.</span>
+  </label>
+  <p id="setupErr" class="err" hidden></p>
+  <button id="setupGo" class="primary">יאללה, מתחילים</button>
+</section>
+
+<!-- Main -->
+<main id="main" class="wrap" hidden>
+  <header>
+    <h1>הצמחים שלנו <span id="demoBadge" class="badge" hidden>מצב ניסיון</span></h1>
+    <button class="icon-btn" id="openSettings" aria-label="הגדרות">⚙️</button>
+  </header>
+  <p class="summary" id="summary"></p>
+  <p class="err" id="syncErr" hidden></p>
+  <div class="list" id="list"></div>
+</main>
+<button class="fab" id="addBtn" hidden>＋ צמח חדש</button>
+
+<div class="backdrop" id="backdrop"></div>
+
+<!-- Plant sheet (add / edit) -->
+<section class="sheet" id="plantSheet" aria-modal="true" role="dialog">
+  <div class="grabber"></div>
+  <div class="wrap">
+    <div class="sheet-head"><h2 id="plantTitle">צמח חדש</h2><button class="link-btn" data-close>סגירה</button></div>
+    <button class="photo-pick" id="photoPick" type="button">
+      <span class="hint"><div>📷</div>הוספת תמונה</span>
+    </button>
+    <input type="file" id="photoInput" accept="image/*" hidden>
+    <label class="field">שם הצמח
+      <input id="plantName" class="text" placeholder="למשל: מונסטרה בסלון">
+    </label>
+    <div class="field" style="display:grid;gap:6px;font-weight:600;font-size:15px">כל כמה ימים להשקות?
+      <div class="stepper">
+        <button type="button" id="intMinus">−</button>
+        <input id="plantInterval" type="number" inputmode="numeric" min="1" max="90" value="7">
+        <button type="button" id="intPlus">+</button>
+        <span class="unit">ימים</span>
+      </div>
+    </div>
+    <p id="plantErr" class="err" hidden></p>
+    <button class="primary" id="savePlant">שמירה</button>
+
+    <div id="editOnly" hidden style="display:grid;gap:14px">
+      <div class="box">
+        <h3>היסטוריית השקיות</h3>
+        <ul class="hist" id="history"></ul>
+      </div>
+      <button class="secondary" id="undoLast">ביטול ההשקיה האחרונה</button>
+      <button class="danger" id="deletePlant">מחיקת הצמח</button>
+    </div>
+  </div>
+</section>
+
+<!-- Settings sheet -->
+<section class="sheet" id="settingsSheet" aria-modal="true" role="dialog">
+  <div class="grabber"></div>
+  <div class="wrap">
+    <div class="sheet-head"><h2>הגדרות</h2><button class="link-btn" data-close>סגירה</button></div>
+    <div class="box">
+      <h3>🔔 תזכורות השקיה</h3>
+      <p class="note" id="remindStatus"></p>
+      <button class="primary" id="enableRemind" style="margin-top:10px;width:100%">הפעלת תזכורות בטלפון הזה</button>
+    </div>
+    <label class="field">השם שלי
+      <input id="setName" class="text">
+    </label>
+    <button class="secondary" id="saveName">שמירת שם</button>
+    <div class="box">
+      <h3>קוד הבית</h3>
+      <p class="note" id="homeInfo"></p>
+    </div>
+    <button class="danger" id="resetDevice">התנתקות מהטלפון הזה</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">ביטול</button></div>
+
+<script type="module">
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const cfg = self.FIREBASE_CONFIG || {};
+const DEMO = !cfg.apiKey;
+const LS = {
+  get: k => localStorage.getItem('plants.' + k),
+  set: (k, v) => localStorage.setItem('plants.' + k, v),
+  del: k => localStorage.removeItem('plants.' + k),
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- dates ----------
+const DAY = 86400000;
+const dayIdx = ms => { const d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
+const days = n => n === 1 ? 'יום' : n === 2 ? 'יומיים' : `${n} ימים`;
+const WD = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const hhmm = ms => new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+const dm = ms => { const d = new Date(ms); return `${d.getDate()}.${d.getMonth() + 1}`; };
+function relDay(ms) {
+  const ago = dayIdx(Date.now()) - dayIdx(ms);
+  if (ago === 0) return `היום ב-${hhmm(ms)}`;
+  if (ago === 1) return `אתמול ב-${hhmm(ms)}`;
+  return `לפני ${days(ago)}`;
+}
+function statusOf(p) {
+  if (!p.lastWatered) return { left: 0, cls: 'today', label: 'עוד לא הושקה' };
+  const left = dayIdx(p.lastWatered) + Number(p.intervalDays) - dayIdx(Date.now());
+  if (left < 0) return { left, cls: 'overdue', label: `באיחור של ${days(-left)}` };
+  if (left === 0) return { left, cls: 'today', label: 'להשקות היום' };
+  if (left === 1) return { left, cls: 'ok', label: 'להשקות מחר' };
+  return { left, cls: 'ok', label: `להשקות בעוד ${days(left)}` };
+}
+
+// ---------- storage: Firebase or local demo ----------
+let fb = null; // { app, fs, db, home }
+async function makeStore(home) {
+  if (DEMO) {
+    const key = 'plants.demoData';
+    const read = () => JSON.parse(localStorage.getItem(key) || '[]');
+    let cb = () => {};
+    const write = arr => { localStorage.setItem(key, JSON.stringify(arr)); cb(read()); };
+    return {
+      subscribe(f) { cb = f; f(read()); },
+      async save(p) { const arr = read().filter(x => x.id !== p.id); arr.push(p); write(arr); },
+      async remove(id) { write(read().filter(x => x.id !== id)); },
+    };
+  }
+  const { initializeApp } = await import(FB + 'firebase-app.js');
+  const fs = await import(FB + 'firebase-firestore.js');
+  const app = initializeApp(cfg);
+  let db;
+  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache() }); }
+  catch { db = fs.getFirestore(app); }
+  fb = { app, fs, db, home };
+  const col = fs.collection(db, 'homes', home, 'plants');
+  return {
+    subscribe(f) {
+      fs.onSnapshot(col, snap => { $('syncErr').hidden = true; f(snap.docs.map(d => ({ ...d.data(), id: d.id }))); },
+        err => { $('syncErr').hidden = false; $('syncErr').textContent = 'שגיאת סנכרון: ' + err.message + ' (בדקו את חוקי האבטחה ואת קוד הבית)'; });
+    },
+    async save(p) { const { id, ...data } = p; await fs.setDoc(fs.doc(col, id), data); },
+    async remove(id) { await fs.deleteDoc(fs.doc(col, id)); },
+  };
+}
+
+// ---------- state ----------
+let store, plants = [], me = LS.get('me'), editing = null, pendingPhoto = null;
+
+// ---------- render ----------
+function render() {
+  const sorted = [...plants].map(p => ({ p, s: statusOf(p) }))
+    .sort((a, b) => a.s.left - b.s.left || a.p.name.localeCompare(b.p.name, 'he'));
+  const due = sorted.filter(x => x.s.left <= 0).length;
+  $('summary').textContent = !plants.length ? '' :
+    due === 0 ? 'כל הצמחים מושקים 🌿' : due === 1 ? 'צמח אחד צריך השקיה היום' : `${due} צמחים צריכים השקיה היום`;
+  $('list').innerHTML = !plants.length
+    ? `<div class="empty"><div>🌱</div>עדיין אין צמחים.<br>לחצו על "צמח חדש" כדי להוסיף את הראשון.</div>`
+    : sorted.map(({ p, s }) => `
+      <div class="card ${s.cls}" data-id="${esc(p.id)}">
+        ${p.photo ? `<img class="thumb" src="${p.photo}" alt="">` : `<div class="thumb">🪴</div>`}
+        <div class="info">
+          <div class="name">${esc(p.name)}</div>
+          <span class="chip ${s.cls}">${s.label}</span>
+          <div class="last">${p.lastWatered ? `הושקה ${relDay(p.lastWatered)}${p.lastBy ? ' · ' + esc(p.lastBy) : ''}` : `כל ${days(Number(p.intervalDays))}`}</div>
+        </div>
+        <button class="water" data-water="${esc(p.id)}"><span>💧</span>השקיתי</button>
+      </div>`).join('');
+}
+
+$('list').addEventListener('click', e => {
+  const w = e.target.closest('[data-water]');
+  if (w) return water(w.dataset.water);
+  const c = e.target.closest('.card');
+  if (c) openPlant(plants.find(p => p.id === c.dataset.id));
+});
+
+// ---------- actions ----------
+let toastTimer;
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg;
+  $('toastUndo').hidden = !undo;
+  $('toastUndo').onclick = () => { hideToast(); undo && undo(); };
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 5000);
+}
+const hideToast = () => $('toast').classList.remove('show');
+
+async function water(id) {
+  const p = plants.find(x => x.id === id); if (!p) return;
+  const before = { lastWatered: p.lastWatered ?? null, lastBy: p.lastBy ?? null, history: p.history || [] };
+  const at = Date.now();
+  const next = { ...p, lastWatered: at, lastBy: me, history: [{ at, by: me }, ...before.history].slice(0, 200) };
+  await store.save(next).catch(err => toast('לא נשמר: ' + err.message));
+  toast(`💧 ${p.name} הושקה`, () => store.save({ ...next, ...before }));
+}
+
+function removeLastWatering(p) {
+  const hist = (p.history || []).slice(1);
+  return { ...p, history: hist, lastWatered: hist[0]?.at ?? null, lastBy: hist[0]?.by ?? null };
+}
+
+// ---------- sheets ----------
+function openSheet(id) { $('backdrop').classList.add('open'); $(id).classList.add('open'); }
+function closeSheets() { $('backdrop').classList.remove('open'); document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open')); }
+$('backdrop').onclick = closeSheets;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
+
+function setPhotoPreview(src) {
+  $('photoPick').innerHTML = src
+    ? `<img src="${src}" alt=""><span class="change">החלפת תמונה</span>`
+    : `<span class="hint"><div>📷</div>הוספת תמונה</span>`;
+}
+
+function openPlant(p) {
+  editing = p || null; pendingPhoto = undefined;
+  $('plantTitle').textContent = p ? p.name : 'צמח חדש';
+  $('plantName').value = p ? p.name : '';
+  $('plantInterval').value = p ? p.intervalDays : 7;
+  $('plantErr').hidden = true;
+  setPhotoPreview(p?.photo);
+  $('editOnly').hidden = !p;
+  if (p) {
+    const h = p.history || [];
+    $('history').innerHTML = h.length
+      ? h.map(x => `<li><span>${WD[new Date(x.at).getDay()]} ${dm(x.at)} · ${hhmm(x.at)}</span><span class="who">${esc(x.by || '')}</span></li>`).join('')
+      : '<li><span class="who">עוד לא הושקה</span></li>';
+    $('undoLast').hidden = !h.length;
+  }
+  openSheet('plantSheet');
+}
+$('addBtn').onclick = () => openPlant(null);
+
+$('photoPick').onclick = () => $('photoInput').click();
+$('photoInput').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { pendingPhoto = await squareJpeg(f, 420); setPhotoPreview(pendingPhoto); }
+  catch { $('plantErr').hidden = false; $('plantErr').textContent = 'לא הצלחתי לקרוא את התמונה, נסו תמונה אחרת.'; }
+};
+async function squareJpeg(file, size) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const s = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+    return c.toDataURL('image/jpeg', 0.72);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+const clampInt = v => Math.max(1, Math.min(90, Math.round(Number(v) || 1)));
+$('intMinus').onclick = () => $('plantInterval').value = clampInt(+$('plantInterval').value - 1);
+$('intPlus').onclick = () => $('plantInterval').value = clampInt(+$('plantInterval').value + 1);
+
+$('savePlant').onclick = async () => {
+  const name = $('plantName').value.trim();
+  if (!name) { $('plantErr').hidden = false; $('plantErr').textContent = 'צריך לתת לצמח שם.'; return; }
+  const base = editing || { id: crypto.randomUUID(), createdAt: Date.now(), lastWatered: null, lastBy: null, history: [], photo: null };
+  const p = { ...base, name, intervalDays: clampInt($('plantInterval').value) };
+  if (pendingPhoto !== undefined) p.photo = pendingPhoto;
+  $('savePlant').disabled = true;
+  try { await store.save(p); closeSheets(); }
+  catch (err) { $('plantErr').hidden = false; $('plantErr').textContent = 'לא נשמר: ' + err.message; }
+  finally { $('savePlant').disabled = false; }
+};
+$('undoLast').onclick = async () => {
+  if (!editing) return;
+  await store.save(removeLastWatering(editing)); closeSheets(); toast('ההשקיה האחרונה בוטלה');
+};
+$('deletePlant').onclick = async () => {
+  if (!editing || !confirm(`למחוק את "${editing.name}"?`)) return;
+  await store.remove(editing.id); closeSheets();
+};
+
+// ---------- settings + reminders ----------
+function refreshSettings() {
+  $('setName').value = me || '';
+  $('homeInfo').textContent = DEMO ? 'מצב ניסיון: הנתונים נשמרים רק בטלפון הזה. כדי לסנכרן, מלאו את config.js לפי המדריך.'
+    : `מחובר לקוד: ${LS.get('home').slice(0, 4)}•••• (מוסתר)`;
+  const on = LS.get('remind') === 'on' && self.Notification?.permission === 'granted';
+  $('remindStatus').textContent = DEMO ? 'תזכורות זמינות רק אחרי חיבור ל-Firebase.'
+    : on ? 'פעיל ✅ תקבלו התראה בבוקר של כל יום שיש בו צמח להשקות.'
+    : 'כבוי. אחרי ההפעלה תקבלו התראה בבוקר של כל יום שיש בו צמח להשקות.';
+  $('enableRemind').hidden = DEMO || on;
+}
+$('openSettings').onclick = () => { refreshSettings(); openSheet('settingsSheet'); };
+$('saveName').onclick = () => { const n = $('setName').value.trim(); if (n) { me = n; LS.set('me', n); toast('השם נשמר'); } };
+$('resetDevice').onclick = () => {
+  if (!confirm('לנתק את הטלפון הזה? הצמחים עצמם לא יימחקו.')) return;
+  ['me', 'home', 'remind', 'deviceId'].forEach(LS.del); location.reload();
+};
+
+async function registerPush(askPermission) {
+  if (DEMO || !fb) return false;
+  if (!('serviceWorker' in navigator) || !('Notification' in self) || !('PushManager' in self))
+    throw new Error('הטלפון לא תומך בהתראות מכאן. באייפון צריך לפתוח את האפליקציה מהאייקון במסך הבית (iOS 16.4 ומעלה).');
+  if (!self.VAPID_KEY) throw new Error('חסר VAPID_KEY בקובץ config.js.');
+  const perm = askPermission ? await Notification.requestPermission() : Notification.permission;
+  if (perm !== 'granted') throw new Error('לא ניתנה הרשאה להתראות. אפשר לשנות בהגדרות האייפון > התראות.');
+  const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+  await navigator.serviceWorker.ready;
+  const m = await import(FB + 'firebase-messaging.js');
+  const token = await m.getToken(m.getMessaging(fb.app), { vapidKey: self.VAPID_KEY, serviceWorkerRegistration: reg });
+  let deviceId = LS.get('deviceId'); if (!deviceId) { deviceId = crypto.randomUUID(); LS.set('deviceId', deviceId); }
+  await fb.fs.setDoc(fb.fs.doc(fb.db, 'homes', fb.home, 'devices', deviceId), { token, person: me, updatedAt: Date.now() });
+  LS.set('remind', 'on');
+  return true;
+}
+$('enableRemind').onclick = async () => {
+  $('enableRemind').disabled = true;
+  try { await registerPush(true); toast('🔔 התזכורות הופעלו'); }
+  catch (err) { $('remindStatus').textContent = err.message; }
+  finally { $('enableRemind').disabled = false; refreshSettings(); }
+};
+
+// ---------- start ----------
+async function start() {
+  $('setup').hidden = true; $('main').hidden = false; $('addBtn').hidden = false;
+  $('demoBadge').hidden = !DEMO;
+  store = await makeStore(LS.get('home'));
+  store.subscribe(arr => { plants = arr; render(); });
+  setInterval(render, 60000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && render());
+  if (LS.get('remind') === 'on') registerPush(false).catch(() => {}); // refresh token quietly
+}
+
+function showSetup() {
+  $('setup').hidden = false;
+  $('setupHomeField').hidden = DEMO;
+  $('setupName').value = me || '';
+  $('setupHome').value = LS.get('home') || '';
+  $('setupGo').onclick = () => {
+    const name = $('setupName').value.trim();
+    const home = $('setupHome').value.trim();
+    const err = msg => { $('setupErr').hidden = false; $('setupErr').textContent = msg; };
+    if (!name) return err('נא להזין שם.');
+    if (!DEMO && !/^[A-Za-z0-9_-]{20,}$/.test(home)) return err('קוד הבית צריך להיות לפחות 20 תווים: אותיות באנגלית, ספרות, מקף או קו תחתון.');
+    me = name; LS.set('me', name);
+    if (!DEMO) LS.set('home', home);
+    start();
+  };
+}
+
+if (me && (DEMO || LS.get('home'))) start(); else showSetup();
+</script>
+</body>
+</html>
