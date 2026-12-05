@@ -102,7 +102,14 @@
   .hist { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; }
   .hist li { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
   .hist li:first-child { border-top: 0; }
-  .hist .who { color: var(--muted); }
+  .hist .who { color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  .hist .del { color: var(--muted); padding: 0 6px; font-size: 15px; }
+  .hist .late { font-size: 12px; color: var(--orange); background: var(--orange-soft); border-radius: 99px; padding: 0 7px; margin-inline-start: 4px; }
+  .backfill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .backfill .lbl { width: 100%; font-size: 14px; color: var(--muted); }
+  .date { flex: 1; min-width: 140px; min-height: 44px; font: inherit; font-size: 16px; padding: 8px 10px;
+    border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+  .small { padding: 11px 14px; }
   .note { font-size: 14px; color: var(--muted); margin: 0; }
   .err { color: var(--red); font-size: 14px; margin: 0; }
 
@@ -180,6 +187,11 @@
       <div class="box">
         <h3>היסטוריית השקיות</h3>
         <ul class="hist" id="history"></ul>
+        <div class="backfill">
+          <span class="lbl">שכחתם לסמן השקיה? בוחרים את התאריך שבו השקיתם:</span>
+          <input type="date" id="backDate" class="date">
+          <button type="button" class="secondary small" id="backAdd">💧 הוספה</button>
+        </div>
       </div>
       <button class="secondary" id="undoLast">ביטול ההשקיה האחרונה</button>
       <button class="danger" id="deletePlant">מחיקת הצמח</button>
@@ -230,10 +242,11 @@ const days = n => n === 1 ? 'יום' : n === 2 ? 'יומיים' : `${n} ימים
 const WD = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const hhmm = ms => new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
 const dm = ms => { const d = new Date(ms); return `${d.getDate()}.${d.getMonth() + 1}`; };
-function relDay(ms) {
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function relDay(ms, late) { // late = added after the fact, so the time of day is unknown
   const ago = dayIdx(Date.now()) - dayIdx(ms);
-  if (ago === 0) return `היום ב-${hhmm(ms)}`;
-  if (ago === 1) return `אתמול ב-${hhmm(ms)}`;
+  if (ago === 0) return late ? 'היום' : `היום ב-${hhmm(ms)}`;
+  if (ago === 1) return late ? 'אתמול' : `אתמול ב-${hhmm(ms)}`;
   return `לפני ${days(ago)}`;
 }
 function statusOf(p) {
@@ -295,7 +308,7 @@ function render() {
         <div class="info">
           <div class="name">${esc(p.name)}</div>
           <span class="chip ${s.cls}">${s.label}</span>
-          <div class="last">${p.lastWatered ? `הושקה ${relDay(p.lastWatered)}${p.lastBy ? ' · ' + esc(p.lastBy) : ''}` : `כל ${days(Number(p.intervalDays))}`}</div>
+          <div class="last">${p.lastWatered ? `הושקה ${relDay(p.lastWatered, p.history?.[0]?.late)}${p.lastBy ? ' · ' + esc(p.lastBy) : ''}` : `כל ${days(Number(p.intervalDays))}`}</div>
           ${p.notes ? `<div class="notes">📝 ${esc(p.notes)}</div>` : ''}
         </div>
         <button class="water" data-water="${esc(p.id)}"><span>💧</span>השקיתי</button>
@@ -324,15 +337,17 @@ async function water(id) {
   const p = plants.find(x => x.id === id); if (!p) return;
   const before = { lastWatered: p.lastWatered ?? null, lastBy: p.lastBy ?? null, history: p.history || [] };
   const at = Date.now();
-  const next = { ...p, lastWatered: at, lastBy: me, history: [{ at, by: me }, ...before.history].slice(0, 200) };
+  const next = withHistory(p, [{ at, by: me }, ...before.history]);
   await store.save(next).catch(err => toast('לא נשמר: ' + err.message));
   toast(`💧 ${p.name} הושקה`, () => store.save({ ...next, ...before }));
 }
 
-function removeLastWatering(p) {
-  const hist = (p.history || []).slice(1);
-  return { ...p, history: hist, lastWatered: hist[0]?.at ?? null, lastBy: hist[0]?.by ?? null };
+// Keeps history newest-first and lastWatered/lastBy in step with its newest entry.
+function withHistory(p, hist) {
+  const h = [...hist].sort((a, b) => b.at - a.at).slice(0, 200);
+  return { ...p, history: h, lastWatered: h[0]?.at ?? null, lastBy: h[0]?.by ?? null };
 }
+const removeLastWatering = p => withHistory(p, (p.history || []).slice(1));
 
 // ---------- sheets ----------
 function openSheet(id) { $('backdrop').classList.add('open'); $(id).classList.add('open'); }
@@ -356,14 +371,46 @@ function openPlant(p) {
   setPhotoPreview(p?.photo);
   $('editOnly').hidden = !p;
   if (p) {
-    const h = p.history || [];
-    $('history').innerHTML = h.length
-      ? h.map(x => `<li><span>${WD[new Date(x.at).getDay()]} ${dm(x.at)} · ${hhmm(x.at)}</span><span class="who">${esc(x.by || '')}</span></li>`).join('')
-      : '<li><span class="who">עוד לא הושקה</span></li>';
-    $('undoLast').hidden = !h.length;
+    renderHistory(p);
+    $('backDate').max = ymd(new Date());
+    $('backDate').value = ymd(new Date(Date.now() - DAY));
   }
   openSheet('plantSheet');
 }
+
+function renderHistory(p) {
+  const h = p.history || [];
+  $('history').innerHTML = h.length
+    ? h.map((x, i) => `<li>
+        <span>${WD[new Date(x.at).getDay()]} ${dm(x.at)}${x.late ? '<span class="late">בדיעבד</span>' : ' · ' + hhmm(x.at)}</span>
+        <span class="who">${esc(x.by || '')}<button type="button" class="del" data-del="${i}" aria-label="מחיקת ההשקיה">✕</button></span>
+      </li>`).join('')
+    : '<li><span class="who">עוד לא הושקה</span></li>';
+  $('undoLast').hidden = !h.length;
+}
+
+// Saves a change made from inside the open plant sheet and keeps the sheet in step.
+async function saveEditing(next, msg) {
+  try { await store.save(next); editing = next; renderHistory(next); toast(msg); }
+  catch (err) { toast('לא נשמר: ' + err.message); }
+}
+
+$('backAdd').onclick = async () => {
+  if (!editing || !$('backDate').value) return;
+  const [y, m, d] = $('backDate').value.split('-').map(Number);
+  const day = new Date(y, m - 1, d, 12); // time of day unknown: noon
+  if (dayIdx(day.getTime()) > dayIdx(Date.now())) return toast('אי אפשר לבחור תאריך עתידי');
+  const at = Math.min(day.getTime(), Date.now());
+  const next = withHistory(editing, [{ at, by: me, late: true }, ...(editing.history || [])]);
+  await saveEditing(next, `💧 נוספה השקיה ל${WD[day.getDay()]} ${dm(at)}`);
+};
+
+$('history').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b || !editing) return;
+  const i = Number(b.dataset.del), x = editing.history[i];
+  if (!x || !confirm(`למחוק את ההשקיה מ${WD[new Date(x.at).getDay()]} ${dm(x.at)}?`)) return;
+  await saveEditing(withHistory(editing, editing.history.filter((_, j) => j !== i)), 'ההשקיה נמחקה');
+});
 $('addBtn').onclick = () => openPlant(null);
 
 $('photoPick').onclick = () => $('photoInput').click();
